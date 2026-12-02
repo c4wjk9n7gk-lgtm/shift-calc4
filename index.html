@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>シフト時間・給料＆扶養ライン計算ツール</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --accent-bg: #eff6ff;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 800px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    header p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .save-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: var(--success);
+      background-color: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 2px 10px;
+      border-radius: 999px;
+      transition: opacity 0.3s;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border);
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--accent-bg);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 基本設定グリッド */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      width: 100%;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 10px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background-color: #fff;
+      transition: border-color 0.2s;
+    }
+
+    /* iOS Safari特有の time / date 入力枠はみ出し対策 */
+    input[type="time"],
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      padding: 10px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      line-height: 1.2;
+      min-height: 42px;
+      color: var(--text);
+      background-color: #fff;
+      transition: border-color 0.2s;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .unit {
+      position: absolute;
+      right: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .has-unit input {
+      padding-right: 36px;
+    }
+
+    /* 結果表示エリア */
+    .result-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+      border: 1px solid #bfdbfe;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .result-box {
+      background: #fff;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .result-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .result-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .result-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* 扶養ゲージ */
+    .fuyo-status {
+      background: #fff;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .fuyo-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .fuyo-remaining {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .fuyo-remaining.over {
+      color: var(--danger);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 12px;
+      background-color: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background-color: var(--success);
+      width: 0%;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    .progress-bar-fill.warning {
+      background-color: var(--warning);
+    }
+
+    .progress-bar-fill.danger {
+      background-color: var(--danger);
+    }
+
+    .fuyo-detail {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* シフトリスト */
+    .shift-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .shift-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr) auto;
+      gap: 10px;
+      align-items: end;
+      padding: 12px;
+      background-color: var(--bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .shift-row > div {
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+    }
+
+    .shift-row .field-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      white-space: nowrap;
+    }
+
+    .date-with-dow {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .date-with-dow input[type="date"] {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .dow-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 40px;
+      height: 42px;
+      padding: 0 6px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background-color: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .dow-badge.sat {
+      color: #1d4ed8;
+      background-color: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .dow-badge.sun-hol {
+      color: #dc2626;
+      background-color: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .dow-badge.empty {
+      color: var(--text-muted);
+      background-color: #f1f5f9;
+    }
+
+    .shift-row-summary {
+      grid-column: 1 / -1;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      min-width: 0;
+    }
+
+    .shift-row-summary strong {
+      color: var(--text);
+    }
+
+    /* ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #fff;
+      width: 100%;
+      margin-top: 14px;
+      padding: 12px;
+      font-size: 1rem;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background-color: #fee2e2;
+      color: var(--danger);
+      padding: 10px 12px;
+      min-height: 42px;
+      white-space: nowrap;
+    }
+
+    .btn-danger:hover {
+      background-color: var(--danger);
+      color: #fff;
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      padding: 6px 10px;
+    }
+
+    .btn-outline:hover {
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    /* フッターリセットエリア */
+    .footer-actions {
+      text-align: center;
+      margin-top: 8px;
+      margin-bottom: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-reset-all {
+      background-color: #fff;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 10px 20px;
+      font-size: 0.875rem;
+    }
+
+    .btn-reset-all:hover {
+      background-color: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .footer-note {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* 中〜小型画面での折り返し・幅確保 */
+    @media (max-width: 720px) {
+      .shift-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .shift-row .col-date {
+        grid-column: 1 / -1;
+      }
+      .shift-row .col-start,
+      .shift-row .col-end,
+      .shift-row .col-break {
+        grid-column: span 1;
+      }
+      .shift-row .col-action {
+        grid-column: span 1;
+        align-self: end;
+      }
+      .shift-row .btn-danger {
+        width: 100%;
+      }
+    }
+
+    /* 極小〜スマホ幅（375px前後）で無理な横幅押し込みを防止 */
+    @media (max-width: 420px) {
+      body {
+        padding: 12px;
+      }
+      .card {
+        padding: 14px;
+      }
+      .shift-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px;
+      }
+      .shift-row .col-date,
+      .shift-row .col-start,
+      .shift-row .col-end,
+      .shift-row .col-break,
+      .shift-row .col-action {
+        grid-column: 1 / -1;
+      }
+      .shift-row .btn-danger {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>シフト給料＆扶養ライン計算ツール</h1>
+      <p>深夜割増（22時〜翌5時）自動計算・扶養枠シミュレーション</p>
+      <div class="save-badge" id="saveStatus">ブラウザに自動保存されます</div>
+    </header>
+
+    <!-- 基本設定 -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. 基本設定</span>
+        <button type="button" class="btn btn-outline" id="resetSettingsBtn">基本設定を初期値に戻す</button>
+      </div>
+      <div class="settings-grid">
+        <div class="form-group">
+          <label for="hourlyWage">基本時給</label>
+          <div class="input-wrapper has-unit">
+            <input type="number" id="hourlyWage" value="1200" min="0" step="10">
+            <span class="unit">円</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="nightRate">深夜割増率 (22時〜翌5時)</label>
+          <div class="input-wrapper has-unit">
+            <input type="number" id="nightRate" value="25" min="0" max="200" step="5">
+            <span class="unit">%</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pastIncome">今年の累計収入（任意）</label>
+          <div class="input-wrapper has-unit">
+            <input type="number" id="pastIncome" value="0" min="0" step="1000">
+            <span class="unit">円</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fuyoLimit">目標の扶養ライン</label>
+          <select id="fuyoLimit">
+            <option value="1030000" selected>103万円（所得税の壁）</option>
+            <option value="1060000">106万円（社会保険の壁）</option>
+            <option value="1300000">130万円（社会保険の壁）</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 計算結果 -->
+    <section class="card result-card">
+      <div class="card-title">
+        <span>2. 計算結果（リアルタイム更新）</span>
+      </div>
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="result-label">今回のシフト合計給料</div>
+          <div class="result-value" id="totalPay">0 円</div>
+          <div class="result-sub" id="payBreakdown">通常: 0円 / 深夜割増: 0円</div>
+        </div>
+
+        <div class="result-box">
+          <div class="result-label">合計実働時間</div>
+          <div class="result-value" id="totalHours">0時間 0分</div>
+          <div class="result-sub" id="hoursBreakdown">うち深夜時間: 0時間 0分</div>
+        </div>
+      </div>
+
+      <div class="fuyo-status">
+        <div class="fuyo-header">
+          <span class="result-label">扶養ラインまでの残り枠</span>
+          <span class="fuyo-remaining" id="remainingAmount">残り 1,030,000 円</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+        <div class="fuyo-detail">
+          <span id="projectedIncome">見込み年収合計: 0 円（達成率 0%）</span>
+          <span id="remainingHours">あと約 858.3 時間働けます（通常時給換算）</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- シフト入力 -->
+    <section class="card">
+      <div class="card-title">
+        <span>3. シフト入力</span>
+        <button type="button" class="btn btn-outline" id="clearShiftsBtn">シフトを全クリア</button>
+      </div>
+      <div class="shift-list" id="shiftList">
+        <!-- JSでシフト行を生成 -->
+      </div>
+      <button type="button" class="btn btn-primary" id="addShiftBtn">＋ シフトを追加する</button>
+    </section>
+
+    <!-- 全体データ初期化エリア -->
+    <footer class="footer-actions">
+      <button type="button" class="btn btn-reset-all" id="resetAllDataBtn">入力データを初期化する（リセット）</button>
+      <p class="footer-note">※入力内容は自動的にこのブラウザに保存されます</p>
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'part_time_shift_calculator_data_v4';
+
+    const shiftListEl = document.getElementById('shiftList');
+    const hourlyWageEl = document.getElementById('hourlyWage');
+    const nightRateEl = document.getElementById('nightRate');
+    const pastIncomeEl = document.getElementById('pastIncome');
+    const fuyoLimitEl = document.getElementById('fuyoLimit');
+    const saveStatusEl = document.getElementById('saveStatus');
+
+    let shiftCounter = 0;
+    let isInitializing = false;
+    let saveBadgeTimer = null;
+
+    // デフォルトの基本設定値
+    const defaultSettings = {
+      hourlyWage: '1200',
+      nightRate: '25',
+      pastIncome: '0',
+      fuyoLimit: '1030000'
+    };
+
+    // 今日からN日後の日付文字列("YYYY-MM-DD")をローカルタイムで生成
+    function getOffsetDateString(offsetDays = 0) {
+      const now = new Date();
+      now.setDate(now.getDate() + offsetDays);
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 日本の祝日判定（固定祝日＋ハッピーマンデー・春分/秋分を簡易サポート）
+    function isJapaneseHoliday(year, month, day, dayOfWeek) {
+      const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const fixedHolidays = new Set([
+        '01-01', // 元日
+        '02-11', // 建国記念の日
+        '02-23', // 天皇誕生日
+        '04-29', // 昭和の日
+        '05-03', // 憲法記念日
+        '05-04', // みどりの日
+        '05-05', // こどもの日
+        '08-11', // 山の日
+        '11-03', // 文化の日
+        '11-23'  // 勤労感謝の日
+      ]);
+      if (fixedHolidays.has(mmdd)) return true;
+
+      // 第n月曜日の判定ヘルパー (dayOfWeek === 1 は月曜)
+      const nthMonday = Math.floor((day - 1) / 7) + 1;
+      if (dayOfWeek === 1) {
+        if (month === 1 && nthMonday === 2) return true; // 成人の日（1月第2月曜）
+        if (month === 7 && nthMonday === 3) return true; // 海の日（7月第3月曜）
+        if (month === 9 && nthMonday === 3) return true; // 敬老の日（9月第3月曜）
+        if (month === 10 && nthMonday === 2) return true; // スポーツの日（10月第2月曜）
+      }
+
+      // 春分の日・秋分の日（近似計算）
+      if (month === 3) {
+        const vernalEquinox = Math.floor(20.8431 + 0.242194 * (year - 1980)) - Math.floor((year - 1980) / 4);
+        if (day === vernalEquinox) return true;
+      }
+      if (month === 9) {
+        const autumnalEquinox = Math.floor(23.2488 + 0.242194 * (year - 1980)) - Math.floor((year - 1980) / 4);
+        if (day === autumnalEquinox) return true;
+      }
+
+      return false;
+    }
+
+    // 日付文字列("YYYY-MM-DD")から曜日表示情報（テキスト・スタイル種別）を取得
+    function getDayOfWeekInfo(dateStr) {
+      if (!dateStr) {
+        return { text: '(--)', className: 'empty' };
+      }
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) {
+        return { text: '(--)', className: 'empty' };
+      }
+      const [year, month, day] = parts;
+      const dateObj = new Date(year, month - 1, day);
+      if (
+        dateObj.getFullYear() !== year ||
+        dateObj.getMonth() !== month - 1 ||
+        dateObj.getDate() !== day
+      ) {
+        return { text: '(--)', className: 'empty' };
+      }
+
+      const dow = dateObj.getDay(); // 0:日, 1:月, ..., 6:土
+      const names = ['日', '月', '火', '水', '木', '金', '土'];
+      const holiday = isJapaneseHoliday(year, month, day, dow);
+
+      let className = '';
+      if (dow === 0 || holiday) {
+        className = 'sun-hol';
+      } else if (dow === 6) {
+        className = 'sat';
+      }
+
+      return {
+        text: `(${names[dow]})`,
+        className
+      };
+    }
+
+    // 行の曜日バッジ表示を更新
+    function updateRowDowBadge(row) {
+      const dateInput = row.querySelector('.shift-date');
+      const badge = row.querySelector('.dow-badge');
+      if (!dateInput || !badge) return;
+
+      const info = getDayOfWeekInfo(dateInput.value);
+      badge.textContent = info.text;
+      badge.className = 'dow-badge' + (info.className ? ` ${info.className}` : '');
+    }
+
+    // 初期サンプルシフトデータ
+    function getDefaultShifts() {
+      return [
+        { date: getOffsetDateString(0), start: '18:00', end: '23:30', breakMin: 30 },
+        { date: getOffsetDateString(2), start: '17:00', end: '22:00', breakMin: 0 },
+        { date: getOffsetDateString(5), start: '10:00', end: '18:00', breakMin: 60 }
+      ];
+    }
+
+    // localStorageへ現在の全入力データを保存
+    function saveDataToStorage() {
+      if (isInitializing) return;
+
+      const shifts = [];
+      const rows = shiftListEl.querySelectorAll('.shift-row');
+      rows.forEach(row => {
+        shifts.push({
+          date: row.querySelector('.shift-date').value,
+          start: row.querySelector('.shift-start').value,
+          end: row.querySelector('.shift-end').value,
+          breakMin: Number(row.querySelector('.shift-break').value) || 0
+        });
+      });
+
+      const payload = {
+        settings: {
+          hourlyWage: hourlyWageEl.value,
+          nightRate: nightRateEl.value,
+          pastIncome: pastIncomeEl.value,
+          fuyoLimit: fuyoLimitEl.value
+        },
+        shifts: shifts
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        showSaveStatus('自動保存しました');
+      } catch (e) {
+        console.error('localStorageへの保存に失敗しました:', e);
+      }
+    }
+
+    // 保存ステータス表示のフィードバック
+    function showSaveStatus(text) {
+      if (!saveStatusEl) return;
+      saveStatusEl.textContent = text;
+      clearTimeout(saveBadgeTimer);
+      saveBadgeTimer = setTimeout(() => {
+        saveStatusEl.textContent = 'ブラウザに自動保存されます';
+      }, 1500);
+    }
+
+    // localStorageからデータを読み込み
+    function loadDataFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        console.error('localStorageからの読み込みに失敗しました:', e);
+        return null;
+      }
+    }
+
+    // 時刻文字列("HH:MM")を0:00からの経過分数に変換
+    function timeToMinutes(timeStr) {
+      if (!timeStr) return null;
+      const [h, m] = timeStr.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    // 分数を「X時間 Y分」にフォーマット
+    function formatMinutes(totalMin) {
+      const h = Math.floor(totalMin / 60);
+      const m = Math.round(totalMin % 60);
+      return `${h}時間 ${m}分`;
+    }
+
+    // 1シフトの通常分数・深夜分数を計算（22:00〜翌5:00を深夜判定）
+    function calculateShiftMinutes(startMin, endMin, breakMin) {
+      if (startMin === null || endMin === null) {
+        return { workMin: 0, nightMin: 0 };
+      }
+
+      // 終了時刻が開始時刻以下の場合は翌日またぎとみなす
+      let actualEnd = endMin;
+      if (actualEnd <= startMin) {
+        actualEnd += 24 * 60;
+      }
+
+      const rawDuration = actualEnd - startMin;
+      if (rawDuration <= 0) {
+        return { workMin: 0, nightMin: 0 };
+      }
+
+      // 1分単位で深夜時間帯(22:00〜翌5:00 = 1320〜1740分, および早朝0:00〜5:00 = 0〜300分)をカウント
+      let rawNightMin = 0;
+      for (let t = startMin; t < actualEnd; t++) {
+        const modTime = t % (24 * 60);
+        if (modTime >= 22 * 60 || modTime < 5 * 60) {
+          rawNightMin++;
+        }
+      }
+
+      const validBreak = Math.min(Math.max(0, breakMin), rawDuration);
+      const workMin = rawDuration - validBreak;
+
+      // 休憩時間はまず通常時間から優先して差し引く
+      const rawNormalMin = rawDuration - rawNightMin;
+      const breakFromNormal = Math.min(rawNormalMin, validBreak);
+      const remainingBreak = validBreak - breakFromNormal;
+      const nightMin = Math.max(0, rawNightMin - remainingBreak);
+
+      return { workMin, nightMin };
+    }
+
+    // HTMLエスケープ処理（入力文字列の安全な復元用）
+    function escapeHtml(str) {
+      if (typeof str !== 'string') return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // シフト行のDOMを生成して追加
+    function createShiftRow(data = { date: '', start: '18:00', end: '23:00', breakMin: 0 }) {
+      shiftCounter++;
+      const row = document.createElement('div');
+      row.className = 'shift-row';
+      row.dataset.id = shiftCounter;
+
+      const initialDate = data.date || getOffsetDateString(0);
+      const safeDate = escapeHtml(initialDate);
+      const safeStart = escapeHtml(data.start || '');
+      const safeEnd = escapeHtml(data.end || '');
+      const safeBreak = Number(data.breakMin) || 0;
+      const dowInfo = getDayOfWeekInfo(initialDate);
+
+      row.innerHTML = `
+        <div class="col-date">
+          <span class="field-label">日付 / 曜日</span>
+          <div class="date-with-dow">
+            <input type="date" class="shift-date" value="${safeDate}">
+            <span class="dow-badge ${dowInfo.className}">${escapeHtml(dowInfo.text)}</span>
+          </div>
+        </div>
+        <div class="col-start">
+          <span class="field-label">開始時刻</span>
+          <input type="time" class="shift-start" value="${safeStart}">
+        </div>
+        <div class="col-end">
+          <span class="field-label">終了時刻</span>
+          <input type="time" class="shift-end" value="${safeEnd}">
+        </div>
+        <div class="col-break">
+          <span class="field-label">休憩 (分)</span>
+          <input type="number" class="shift-break" value="${safeBreak}" min="0" max="300" step="5">
+        </div>
+        <div class="col-action">
+          <button type="button" class="btn btn-danger delete-btn" title="削除">削除</button>
+        </div>
+        <div class="shift-row-summary">
+          <span class="row-time">実働: 0時間 0分（深夜: 0時間 0分）</span>
+          <span class="row-pay">給料: <strong>0 円</strong></span>
+        </div>
+      `;
+
+      const dateInput = row.querySelector('.shift-date');
+      dateInput.addEventListener('input', () => {
+        updateRowDowBadge(row);
+        handleDataChange();
+      });
+      dateInput.addEventListener('change', () => {
+        updateRowDowBadge(row);
+        handleDataChange();
+      });
+
+      // 時刻・休憩のイベントリスナー登録
+      row.querySelectorAll('.shift-start, .shift-end, .shift-break').forEach(input => {
+        input.addEventListener('input', handleDataChange);
+        input.addEventListener('change', handleDataChange);
+      });
+
+      row.querySelector('.delete-btn').addEventListener('click', () => {
+        row.remove();
+        handleDataChange();
+      });
+
+      shiftListEl.appendChild(row);
+      recalculateAll();
+      saveDataToStorage();
+    }
+
+    // 全体の再計算と画面反映
+    function recalculateAll() {
+      const wage = Math.max(0, Number(hourlyWageEl.value) || 0);
+      const nightRate = Math.max(0, Number(nightRateEl.value) || 0) / 100;
+      const pastIncome = Math.max(0, Number(pastIncomeEl.value) || 0);
+      const fuyoLimit = Number(fuyoLimitEl.value) || 1030000;
+
+      let totalWorkMin = 0;
+      let totalNightMin = 0;
+      let totalBasePay = 0;
+      let totalNightExtraPay = 0;
+
+      const rows = shiftListEl.querySelectorAll('.shift-row');
+      rows.forEach(row => {
+        const startStr = row.querySelector('.shift-start').value;
+        const endStr = row.querySelector('.shift-end').value;
+        const breakMin = Number(row.querySelector('.shift-break').value) || 0;
+
+        const startMin = timeToMinutes(startStr);
+        const endMin = timeToMinutes(endStr);
+
+        const { workMin, nightMin } = calculateShiftMinutes(startMin, endMin, breakMin);
+
+        // 給料計算（基本給部分 + 深夜割増加算分）
+        const basePay = (workMin / 60) * wage;
+        const nightExtraPay = (nightMin / 60) * wage * nightRate;
+        const rowTotalPay = Math.round(basePay + nightExtraPay);
+
+        totalWorkMin += workMin;
+        totalNightMin += nightMin;
+        totalBasePay += basePay;
+        totalNightExtraPay += nightExtraPay;
+
+        // 行ごとの小計表示更新
+        row.querySelector('.row-time').textContent =
+          `実働: ${formatMinutes(workMin)}（うち深夜: ${formatMinutes(nightMin)}）`;
+        row.querySelector('.row-pay').innerHTML =
+          `小計: <strong>${rowTotalPay.toLocaleString()} 円</strong>`;
+      });
+
+      const roundedBasePay = Math.round(totalBasePay);
+      const roundedNightExtra = Math.round(totalNightExtraPay);
+      const grandTotalPay = roundedBasePay + roundedNightExtra;
+
+      // 結果カード更新
+      document.getElementById('totalPay').textContent = `${grandTotalPay.toLocaleString()} 円`;
+      document.getElementById('payBreakdown').textContent =
+        `基本分: ${roundedBasePay.toLocaleString()}円 / 深夜割増分: +${roundedNightExtra.toLocaleString()}円`;
+
+      document.getElementById('totalHours').textContent = formatMinutes(totalWorkMin);
+      document.getElementById('hoursBreakdown').textContent =
+        `うち深夜時間: ${formatMinutes(totalNightMin)}`;
+
+      // 扶養ライン計算
+      const projectedIncome = pastIncome + grandTotalPay;
+      const remaining = fuyoLimit - projectedIncome;
+      const percentage = Math.min(100, Math.round((projectedIncome / fuyoLimit) * 1000) / 10);
+
+      const remainingEl = document.getElementById('remainingAmount');
+      const progressBarEl = document.getElementById('progressBar');
+      const remainingHoursEl = document.getElementById('remainingHours');
+
+      document.getElementById('projectedIncome').textContent =
+        `見込み年収合計: ${projectedIncome.toLocaleString()} 円（達成率 ${percentage}%）`;
+
+      progressBarEl.style.width = `${percentage}%`;
+      progressBarEl.classList.remove('warning', 'danger');
+
+      if (remaining >= 0) {
+        remainingEl.textContent = `残り ${remaining.toLocaleString()} 円`;
+        remainingEl.classList.remove('over');
+
+        if (percentage >= 90) {
+          progressBarEl.classList.add('danger');
+        } else if (percentage >= 75) {
+          progressBarEl.classList.add('warning');
+        }
+
+        if (wage > 0) {
+          const canWorkHours = (remaining / wage).toFixed(1);
+          remainingHoursEl.textContent = `あと約 ${canWorkHours} 時間働けます（通常時給換算）`;
+        } else {
+          remainingHoursEl.textContent = `時給を入力すると残り目安時間が表示されます`;
+        }
+      } else {
+        const overAmount = Math.abs(remaining);
+        remainingEl.textContent = `${overAmount.toLocaleString()} 円 オーバー！`;
+        remainingEl.classList.add('over');
+        progressBarEl.classList.add('danger');
+        remainingHoursEl.textContent = `扶養ラインを超過しています`;
+      }
+    }
+
+    // 入力変更時の共通ハンドラ
+    function handleDataChange() {
+      recalculateAll();
+      saveDataToStorage();
+    }
+
+    // アプリケーションの初期化・復元処理
+    function initializeApp(useDefault = false) {
+      isInitializing = true;
+      shiftListEl.innerHTML = '';
+      shiftCounter = 0;
+
+      const savedData = useDefault ? null : loadDataFromStorage();
+
+      if (savedData && savedData.settings) {
+        hourlyWageEl.value = savedData.settings.hourlyWage ?? defaultSettings.hourlyWage;
+        nightRateEl.value = savedData.settings.nightRate ?? defaultSettings.nightRate;
+        pastIncomeEl.value = savedData.settings.pastIncome ?? defaultSettings.pastIncome;
+        fuyoLimitEl.value = savedData.settings.fuyoLimit ?? defaultSettings.fuyoLimit;
+      } else {
+        hourlyWageEl.value = defaultSettings.hourlyWage;
+        nightRateEl.value = defaultSettings.nightRate;
+        pastIncomeEl.value = defaultSettings.pastIncome;
+        fuyoLimitEl.value = defaultSettings.fuyoLimit;
+      }
+
+      const shiftsToRender = (savedData && Array.isArray(savedData.shifts))
+        ? savedData.shifts
+        : getDefaultShifts();
+
+      if (shiftsToRender.length > 0) {
+        shiftsToRender.forEach(shift => createShiftRow(shift));
+      } else {
+        recalculateAll();
+      }
+
+      isInitializing = false;
+      saveDataToStorage();
+    }
+
+    // 基本設定のイベントバインディング
+    [hourlyWageEl, nightRateEl, pastIncomeEl, fuyoLimitEl].forEach(el => {
+      el.addEventListener('input', handleDataChange);
+      el.addEventListener('change', handleDataChange);
+    });
+
+    // シフト追加ボタン
+    document.getElementById('addShiftBtn').addEventListener('click', () => {
+      createShiftRow({ date: getOffsetDateString(0), start: '18:00', end: '23:00', breakMin: 0 });
+    });
+
+    // シフト全クリアボタン
+    document.getElementById('clearShiftsBtn').addEventListener('click', () => {
+      isInitializing = true;
+      shiftListEl.innerHTML = '';
+      shiftCounter = 0;
+      createShiftRow({ date: getOffsetDateString(0), start: '18:00', end: '23:00', breakMin: 0 });
+      isInitializing = false;
+      saveDataToStorage();
+    });
+
+    // 基本設定のみ初期値に戻すボタン
+    document.getElementById('resetSettingsBtn').addEventListener('click', () => {
+      hourlyWageEl.value = defaultSettings.hourlyWage;
+      nightRateEl.value = defaultSettings.nightRate;
+      pastIncomeEl.value = defaultSettings.pastIncome;
+      fuyoLimitEl.value = defaultSettings.fuyoLimit;
+      handleDataChange();
+    });
+
+    // すべての入力データを初期化する（リセット）ボタン
+    document.getElementById('resetAllDataBtn').addEventListener('click', () => {
+      const confirmed = window.confirm('本当にすべての入力データを消去しますか？');
+      if (!confirmed) return;
+
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {
+        console.error('localStorageの削除に失敗しました:', e);
+      }
+
+      initializeApp(true);
+      showSaveStatus('すべてのデータを初期化しました');
+    });
+
+    // ページ読み込み時に実行
+    initializeApp(false);
+  </script>
+</body>
+</html>
