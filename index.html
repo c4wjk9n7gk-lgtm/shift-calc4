@@ -446,7 +446,7 @@
     .footer-actions {
       text-align: center;
       margin-top: 8px;
-      margin-bottom: 32px;
+      margin-bottom: 20px;
       padding-top: 16px;
       border-top: 1px solid var(--border);
     }
@@ -469,6 +469,51 @@
       font-size: 0.75rem;
       color: var(--text-muted);
       margin-top: 8px;
+    }
+
+    /* 最下部広告枠 */
+    .ad-card {
+      background-color: #fcfcfd;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 24px;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .ad-label {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background-color: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 8px;
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .ad-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .ad-box img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .ad-box img[width="1"][height="1"] {
+      width: 1px;
+      height: 1px;
+      max-width: none;
     }
 
     /* 中〜小型画面での折り返し・幅確保 */
@@ -620,6 +665,16 @@
       <button type="button" class="btn btn-reset-all" id="resetAllDataBtn">入力データを初期化する（リセット）</button>
       <p class="footer-note">※入力内容は自動的にこのブラウザに保存されます</p>
     </footer>
+
+    <!-- 最下部広告セクション -->
+    <section class="ad-card" aria-label="おすすめ情報">
+      <div class="ad-label">おすすめ情報</div>
+      <div class="ad-box">
+        <a href="https://px.a8.net/svt/ejp?a8mat=4BIH3K+FN831U+5JWO+5YZ75" rel="nofollow">
+<img border="0" width="300" height="250" alt="" src="https://www23.a8.net/svt/bgt?aid=261202448946&wid=001&eno=01&mid=s00000025908001003000&mc=1"></a>
+<img border="0" width="1" height="1" src="https://www10.a8.net/0.gif?a8mat=4BIH3K+FN831U+5JWO+5YZ75" alt="">
+      </div>
+    </section>
   </div>
 
   <script>
